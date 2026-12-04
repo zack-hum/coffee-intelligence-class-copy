@@ -10,7 +10,7 @@ Data streams, APIs, newsletters, and sources are all free- paid subscriptions wo
 
 Can host locally or on Azure, AWS, and GCP clouds.
 
-Dedicated Costa Rica tab because of my upcoming personal trip ;)
+Dedicated to future coffee sourcing trips ;)
 
 ## Features
 
