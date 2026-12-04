@@ -12,11 +12,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - Terraform for Google Cloud (`infra/gcp`) and AWS (`infra/aws`) that hosts the same `webapp/` page the way Azure does. GCP: Cloud Run (scales to zero in dev, one warm instance in prod), Artifact Registry, a Cloud Storage bucket, a dedicated log bucket and optional Cloud SQL for SQL Server Express or PostgreSQL. AWS: a single-instance Elastic Beanstalk environment on Node.js 22 behind CloudFront for HTTPS, CloudWatch log streaming, an S3 bucket and optional RDS for SQL Server Express or PostgreSQL. Both keep Azure's dev/prod workspaces, random name suffix and workspace check, and use the same connection-string variable names. README has deploy and teardown steps for each cloud.
 
 ### Changed
+- All three clouds now deploy the coffee intelligence app itself instead of a placeholder page: Azure runs `app/` on App Service's Python 3.12 runtime, GCP builds the `Dockerfile` for Cloud Run, and AWS builds it on Elastic Beanstalk's Docker platform. The app runs in `demo` mode by default (`app_mode = "live"` for real sources), the Dev page is off in the cloud, and an optional site password can be set with `TF_VAR_dash_password`. The `Dockerfile` now declares `EXPOSE 8080`.
 - Azure Terraform moved from `infra/` to `infra/azure/` (no resource changes; move local state as described in the README).
-- `webapp/` shows which cloud it's running on.
 - The Docker image creates `data/` owned by the app user, so demo and live modes can write their SQLite archive in a container.
 
 ### Removed
+- `webapp/`, the placeholder Node.js page; the clouds now host the real app.
 - `deploy.sh` (Google Cloud Run + Firestore + Cloud Scheduler); replaced by `infra/`.
 
 ## [1.1.0] - 2026-10-12

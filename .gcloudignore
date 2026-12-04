@@ -12,3 +12,7 @@ tests/
 .ruff_cache/
 *.db
 *.db-*
+# Terraform state and plans can hold passwords; deploy zips are build output
+infra/
+*.zip
+*.tfplan

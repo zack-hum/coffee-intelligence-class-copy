@@ -52,3 +52,21 @@ variable "enable_postgres" {
   type        = bool
   default     = false
 }
+
+variable "app_mode" {
+  description = "How the coffee app runs. demo: offline synthetic data, no keys needed. live: real free data sources, archived to SQLite inside the app (lost when the app restarts, except on Azure)."
+  type        = string
+  default     = "demo"
+
+  validation {
+    condition     = contains(["demo", "live"], var.app_mode)
+    error_message = "app_mode must be \"demo\" or \"live\"."
+  }
+}
+
+variable "dash_password" {
+  description = "Optional password for the whole site (any username). Leave empty for a public site. Set it with the TF_VAR_dash_password environment variable, never in a .tfvars file."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

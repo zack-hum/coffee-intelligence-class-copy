@@ -1,10 +1,11 @@
 # AWS version of infra/azure. Each Azure piece maps to:
 #   resource group         -> tags on every resource (default_tags in providers.tf)
 #   App Service plan + app -> Elastic Beanstalk application + single-instance environment
-#                             (Node.js 22, zip deploy: the closest AWS match to App Service)
+#                             on the Docker platform: Beanstalk builds the repo's Dockerfile
+#                             from an uploaded zip (the closest AWS match to App Service)
 #   https_only             -> CloudFront in front of the environment (free HTTPS on *.cloudfront.net)
 #   Log Analytics + AppIns -> CloudWatch Logs streaming + Beanstalk enhanced health
-#   storage account        -> S3 bucket (also holds the uploaded webapp.zip versions)
+#   storage account        -> S3 bucket (also holds the uploaded app zip versions)
 #   Azure SQL / Postgres   -> RDS for SQL Server Express / RDS for PostgreSQL
 # App Runner would have been simpler, but AWS closed it to new customers in April 2026.
 
@@ -99,7 +100,7 @@ resource "aws_security_group" "app" {
 }
 
 # ---------------------------------------------------------------------------
-# Storage bucket (st). Uploaded webapp.zip versions go under deploy/.
+# Storage bucket (st). Uploaded app zip versions go under deploy/.
 # ---------------------------------------------------------------------------
 
 resource "aws_s3_bucket" "st" {
@@ -186,10 +187,11 @@ resource "aws_iam_instance_profile" "eb_instance" {
 # Elastic Beanstalk application + environment = the web app
 # ---------------------------------------------------------------------------
 
-# Newest Amazon Linux 2023 platform running Node.js 22 (matches Azure's 22-lts).
-data "aws_elastic_beanstalk_solution_stack" "node22" {
+# Newest Amazon Linux 2023 Docker platform. Beanstalk builds the Dockerfile on
+# the instance and puts nginx on port 80 in front of the container's port 8080.
+data "aws_elastic_beanstalk_solution_stack" "docker" {
   most_recent = true
-  name_regex  = "^64bit Amazon Linux 2023 (.*) running Node.js 22$"
+  name_regex  = "^64bit Amazon Linux 2023 (.*) running Docker$"
 }
 
 resource "aws_elastic_beanstalk_application" "app" {
@@ -232,10 +234,12 @@ locals {
       { namespace = "aws:elasticbeanstalk:cloudwatch:logs", name = "StreamLogs", value = "true" },
       { namespace = "aws:elasticbeanstalk:cloudwatch:logs", name = "RetentionInDays", value = tostring(var.log_retention_days) },
       { namespace = "aws:elasticbeanstalk:cloudwatch:logs", name = "DeleteOnTerminate", value = "true" },
-      # Shown on the page so dev and prod (and each cloud) are easy to tell apart.
+      # App settings, passed into the container as environment variables.
       { namespace = "aws:elasticbeanstalk:application:environment", name = "ENVIRONMENT", value = var.environment },
-      { namespace = "aws:elasticbeanstalk:application:environment", name = "CLOUD", value = "AWS Elastic Beanstalk" },
+      { namespace = "aws:elasticbeanstalk:application:environment", name = "APP_MODE", value = var.app_mode },
+      { namespace = "aws:elasticbeanstalk:application:environment", name = "DEV_TOOLS", value = "0" },
     ],
+    var.dash_password != "" ? [{ namespace = "aws:elasticbeanstalk:application:environment", name = "DASH_PASSWORD", value = var.dash_password }] : [],
     # Same variable names App Service gives Azure connection strings, so app
     # code that reads them works on every cloud unchanged.
     var.enable_postgres ? [{ namespace = "aws:elasticbeanstalk:application:environment", name = "POSTGRESQLCONNSTR_PostgresDb", value = local.postgres_conn_string }] : [],
@@ -249,7 +253,7 @@ resource "aws_elastic_beanstalk_environment" "app" {
   name                = "env-${local.name}-${local.suffix}"
   cname_prefix        = "${local.name}-${local.suffix}"
   application         = aws_elastic_beanstalk_application.app.name
-  solution_stack_name = data.aws_elastic_beanstalk_solution_stack.node22.name
+  solution_stack_name = data.aws_elastic_beanstalk_solution_stack.docker.name
   tier                = "WebServer"
 
   dynamic "setting" {
@@ -261,7 +265,7 @@ resource "aws_elastic_beanstalk_environment" "app" {
     }
   }
 
-  # A newer Node 22 platform version appears every few weeks. Upgrade on purpose
+  # A newer Docker platform version appears every few weeks. Upgrade on purpose
   # (remove this, plan, apply) instead of on whatever apply happens next.
   lifecycle {
     ignore_changes = [solution_stack_name]

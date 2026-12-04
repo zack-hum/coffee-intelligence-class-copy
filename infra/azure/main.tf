@@ -74,7 +74,9 @@ resource "azurerm_service_plan" "asp" {
   tags                = local.tags
 }
 
-# The web app. Code is deployed separately with `az webapp deploy` (see README).
+# The web app: the coffee intelligence FastAPI app (app/) on App Service's
+# built-in Python runtime. Code is deployed separately with `az webapp deploy`
+# (see README); App Service then installs requirements.txt during the deploy.
 resource "azurerm_linux_web_app" "app" {
   name                = "app-${local.name}-${local.suffix}"
   location            = azurerm_resource_group.rg.location
@@ -88,14 +90,27 @@ resource "azurerm_linux_web_app" "app" {
     always_on = var.app_service_sku != "F1"
 
     application_stack {
-      node_version = "22-lts"
+      python_version = "3.12"
     }
+
+    # App Service sends web traffic to port 8000 for Python apps.
+    app_command_line = "python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"
   }
 
   app_settings = {
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.appi.connection_string
-    # Shown on the page so dev and prod are easy to tell apart.
-    ENVIRONMENT = var.environment
+    ENVIRONMENT                           = var.environment
+
+    # Install requirements.txt when the zip is deployed.
+    SCM_DO_BUILD_DURING_DEPLOYMENT = "true"
+
+    # demo: offline synthetic data, no API keys. live: real free sources.
+    APP_MODE  = var.app_mode
+    DEV_TOOLS = "0" # hide the local-only Dev page on the public site
+    # /home is App Service's persistent disk, so the SQLite archive survives restarts.
+    SQLITE_PATH = "/home/data/coffee-${var.app_mode}.db"
+    # Optional password for the whole site (any username). Empty = public.
+    DASH_PASSWORD = var.dash_password
   }
 
   # Only added when the matching database is enabled.

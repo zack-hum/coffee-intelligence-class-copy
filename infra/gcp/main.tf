@@ -6,6 +6,7 @@
 #   Azure SQL / Postgres   -> Cloud SQL for SQL Server Express / Cloud SQL for PostgreSQL
 # Extra pieces Cloud Run needs: an Artifact Registry repo for the built image and two
 # service accounts (one the app runs as, one Cloud Build uses to build the image).
+# The app is the coffee intelligence FastAPI app, built from the repo's Dockerfile.
 
 # ---------------------------------------------------------------------------
 # Naming
@@ -43,7 +44,7 @@ locals {
     var.enable_sql || var.enable_postgres ? ["sqladmin.googleapis.com"] : [],
   ))
 
-  image = "${var.region}-docker.pkg.dev/${local.project}/${google_artifact_registry_repository.ar.repository_id}/webapp"
+  image = "${var.region}-docker.pkg.dev/${local.project}/${google_artifact_registry_repository.ar.repository_id}/coffee-app"
 }
 
 data "google_client_config" "current" {}
@@ -128,7 +129,7 @@ resource "google_storage_bucket" "st" {
 }
 
 # ---------------------------------------------------------------------------
-# Artifact Registry (ar): where the built webapp image is stored.
+# Artifact Registry (ar): where the built app image is stored.
 # Keeps the 3 newest images and deletes older ones so storage stays in the free tier.
 # ---------------------------------------------------------------------------
 
@@ -181,10 +182,10 @@ resource "google_project_iam_member" "run_roles" {
   member  = "serviceAccount:${google_service_account.run.email}"
 }
 
-# The identity Cloud Build uses to turn webapp/ into an image (see README).
+# The identity Cloud Build uses to build the Dockerfile into an image (see README).
 resource "google_service_account" "build" {
   account_id   = "build-${local.name}"
-  display_name = "Cloud Build for webapp (${local.name})"
+  display_name = "Cloud Build for the app (${local.name})"
 
   depends_on = [google_project_service.apis]
 }
@@ -221,7 +222,7 @@ locals {
 }
 
 # Terraform creates the service with Google's public "hello" image. The real
-# webapp image is built and deployed with gcloud (see README), the same way
+# app image is built and deployed with gcloud (see README), the same way
 # Azure's code goes out with `az webapp deploy`. ignore_changes stops Terraform
 # from rolling the image back to "hello" on the next apply.
 resource "google_cloud_run_v2_service" "app" {
@@ -249,19 +250,33 @@ resource "google_cloud_run_v2_service" "app" {
       resources {
         limits = {
           cpu    = "1"
-          memory = "512Mi"
+          memory = "1Gi"
         }
         cpu_idle = true # only billed while handling requests
       }
 
-      # Shown on the page so dev and prod (and each cloud) are easy to tell apart.
       env {
         name  = "ENVIRONMENT"
         value = var.environment
       }
+
+      # Must be set: on Cloud Run the app otherwise picks its "cloud" mode, which
+      # needs Firestore and Cloud Scheduler. demo/live keep everything in the container.
       env {
-        name  = "CLOUD"
-        value = "Google Cloud Run"
+        name  = "APP_MODE"
+        value = var.app_mode
+      }
+      env {
+        name  = "DEV_TOOLS"
+        value = "0" # hide the local-only Dev page on the public site
+      }
+
+      dynamic "env" {
+        for_each = var.dash_password != "" ? [1] : []
+        content {
+          name  = "DASH_PASSWORD"
+          value = var.dash_password
+        }
       }
 
       # Same variable names App Service gives Azure connection strings, so app
