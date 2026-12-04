@@ -18,7 +18,7 @@ output "web_app_url" {
 }
 
 output "image" {
-  description = "Where the webapp image is pushed, for `gcloud builds submit --pack image=...`."
+  description = "Where the app image is pushed, for `gcloud builds submit --tag`."
   value       = local.image
 }
 

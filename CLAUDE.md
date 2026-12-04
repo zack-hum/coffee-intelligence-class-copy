@@ -88,8 +88,9 @@ considered — Z decides.
 - Tagging is keyword/rule-based (`app/tagging.py`); no AI/LLM layer in the app.
 - ~18 specialty origins, full searchable news archive.
 - Costa Rica gets a dedicated, deep page.
-- Local demo first (`./dev.sh`); cloud is Terraform in `infra/<cloud>/`: Azure App Service (deployed), with matching Google Cloud Run and AWS Elastic Beanstalk configs
-  (`webapp/` is the Node page deployed there). Demo mode must keep working fully offline.
+- Local demo first (`./dev.sh`); cloud is Terraform in `infra/<cloud>/`: Azure App Service (Python),
+  Google Cloud Run and AWS Elastic Beanstalk (both from the `Dockerfile`), all running the app in demo
+  mode by default. Demo mode must keep working fully offline.
 
 ## Human in the loop — the hard rules
 
