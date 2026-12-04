@@ -8,6 +8,8 @@ Global coffee supply chain intelligence platform for tracking specialty and comm
 
 Data streams, APIs, newsletters, and sources are all free- paid subscriptions would quickly improve product quality.
 
+Can host locally or on Azure, AWS, and GCP clouds.
+
 Dedicated Costa Rica tab because of my upcoming personal trip ;)
 
 ## Features
